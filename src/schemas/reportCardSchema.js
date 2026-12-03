@@ -37,3 +37,29 @@ export const listReportCardsQuerySchema = z.object({
 
   status: z.enum(["DRAFT", "APPROVED", "PUBLISHED"]).optional()
 });
+
+
+// Validate a teacher's subject comment.
+export const teacherSubjectCommentSchema = z.object({
+  teacherComment: z
+    .string()
+    .trim()
+    .min(1, "Teacher comment cannot be empty")
+    .max(1000, "Teacher comment cannot exceed 1000 characters")
+});
+
+// Validate an administrator's overall remark.
+export const administratorRemarkSchema = z.object({
+  administratorRemark: z
+    .string()
+    .trim()
+    .min(1, "Administrator remark cannot be empty")
+    .max(1000, "Administrator remark cannot exceed 1000 characters")
+});
+
+
+//Validates both IDs in the teacher's subject-comment URL.
+export const reportCardSubjectParamsSchema = z.object({
+  id: z.string().uuid("A valid report card ID is required"),
+  subjectId: z.string().uuid("A valid subject ID is required")
+});

@@ -439,3 +439,201 @@ export async function getReportCardById(id) {
 
   return reportCard;
 }
+
+
+/**
+ * Add or update a teacher's comment on a report-card subject.
+ *
+ * A teacher must:
+ * 1. Have an active Teacher profile.
+ * 2. Be assigned to the report card's class, subject and session.
+ * 3. Own the existing comment if one has already been entered.
+ */
+export async function saveTeacherSubjectComment({
+  reportCardId,
+  subjectId,
+  userId,
+  teacherComment
+}) {
+  const teacher = await prisma.teacher.findUnique({
+    where: { userId }
+  });
+
+  if (!teacher || teacher.status !== "ACTIVE") {
+    throw createError("Active teacher profile not found", 403);
+  }
+
+  const reportCard = await prisma.reportCard.findUnique({
+    where: { id: reportCardId },
+    select: {
+      id: true,
+      schoolClassId: true,
+      academicSessionId: true,
+      status: true
+    }
+  });
+
+  if (!reportCard) {
+    throw createError("Report card not found", 404);
+  }
+
+  if (reportCard.status !== "DRAFT") {
+    throw createError(
+      "Comments can only be added or updated on draft report cards",
+      400
+    );
+  }
+
+  // Confirm that this teacher teaches this subject
+  // in this class and academic session.
+  const assignment = await prisma.teacherAssignment.findFirst({
+    where: {
+      teacherId: teacher.id,
+      schoolClassId: reportCard.schoolClassId,
+      subjectId,
+      academicSessionId: reportCard.academicSessionId
+    }
+  });
+
+  if (!assignment) {
+    throw createError(
+      "You are not assigned to teach this subject for this class and session",
+      403
+    );
+  }
+
+  const reportCardSubject = await prisma.reportCardSubject.findFirst({
+    where: {
+      reportCardId,
+      subjectId
+    }
+  });
+
+  if (!reportCardSubject) {
+    throw createError(
+      "This subject is not included in the report card",
+      404
+    );
+  }
+
+  // A subject has one comment field in the current schema.
+  // Do not allow another teacher to overwrite the comment.
+  if (
+    reportCardSubject.commentedByTeacherId &&
+    reportCardSubject.commentedByTeacherId !== teacher.id
+  ) {
+    throw createError(
+      "Another teacher has already entered this subject comment",
+      403
+    );
+  }
+
+  return prisma.reportCardSubject.update({
+    where: {
+      id: reportCardSubject.id
+    },
+    data: {
+      teacherComment,
+      commentedByTeacherId: teacher.id
+    },
+    include: {
+      subject: true,
+      commentedByTeacher: {
+        select: {
+          id: true,
+          staffNumber: true
+        }
+      }
+    }
+  });
+}
+
+/**
+ * Add or update the administrator's overall report-card remark.
+ */
+export async function updateAdministratorRemark({
+  reportCardId,
+  administratorRemark
+}) {
+  const reportCard = await prisma.reportCard.findUnique({
+    where: { id: reportCardId },
+    select: {
+      id: true,
+      status: true
+    }
+  });
+
+  if (!reportCard) {
+    throw createError("Report card not found", 404);
+  }
+
+  if (reportCard.status !== "DRAFT") {
+    throw createError(
+      "Administrator remarks can only be changed on draft report cards",
+      400
+    );
+  }
+
+  return prisma.reportCard.update({
+    where: { id: reportCardId },
+    data: { administratorRemark },
+    include: reportCardInclude
+  });
+}
+
+/**
+ * Approve a draft report card.
+ */
+export async function approveReportCard(reportCardId) {
+  const reportCard = await prisma.reportCard.findUnique({
+    where: { id: reportCardId }
+  });
+
+  if (!reportCard) {
+    throw createError("Report card not found", 404);
+  }
+
+  if (reportCard.status !== "DRAFT") {
+    throw createError(
+      "Only draft report cards can be approved",
+      400
+    );
+  }
+
+  return prisma.reportCard.update({
+    where: { id: reportCardId },
+    data: {
+      status: "APPROVED"
+    },
+    include: reportCardInclude
+  });
+}
+
+/**
+ * Publish an approved report card.
+ */
+export async function publishReportCard(reportCardId) {
+  const reportCard = await prisma.reportCard.findUnique({
+    where: { id: reportCardId }
+  });
+
+  if (!reportCard) {
+    throw createError("Report card not found", 404);
+  }
+
+  if (reportCard.status !== "APPROVED") {
+    throw createError(
+      "Only approved report cards can be published",
+      400
+    );
+  }
+
+  return prisma.reportCard.update({
+    where: { id: reportCardId },
+    data: {
+      status: "PUBLISHED",
+      publishedAt: new Date()
+    },
+    include: reportCardInclude
+  });
+}

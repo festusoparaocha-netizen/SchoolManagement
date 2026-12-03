@@ -4,14 +4,22 @@ import { Router } from "express";
 import {
   generateReportCardsController,
   listReportCardsController,
-  getReportCardController
+  getReportCardController,
+  saveTeacherSubjectCommentController,
+  updateAdministratorRemarkController,
+  approveReportCardController,
+  publishReportCardController
 } from "../controllers/reportCardController.js";
 
 import {
   generateReportCardsSchema,
   listReportCardsQuerySchema,
-  reportCardIdSchema
+  reportCardIdSchema,
+  teacherSubjectCommentSchema,
+  administratorRemarkSchema,
+  reportCardSubjectParamsSchema
 } from "../schemas/reportCardSchema.js";
+  
 
 import { authenticate } from "../middleware/authMiddleware.js";
 import { authorizeRoles } from "../middleware/roleMiddleware.js";
@@ -66,6 +74,72 @@ router.get(
   ),
   listReportCardsController
 );
+
+
+
+// Teacher: add or update a comment on an assigned subject.
+router.patch(
+  "/:id/subjects/:subjectId/comment",
+  authenticate,
+  authorizeRoles("TEACHER"),
+  validateRequest(
+    reportCardSubjectParamsSchema,
+    "params",
+    "validatedParams"
+  ),
+  validateRequest(
+    teacherSubjectCommentSchema,
+    "body",
+    "validatedBody"
+  ),
+  saveTeacherSubjectCommentController
+);
+
+// Administrator: add or update the overall remark.
+router.patch(
+  "/:id/administrator-remark",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  validateRequest(
+    reportCardIdSchema,
+    "params",
+    "validatedParams"
+  ),
+  validateRequest(
+    administratorRemarkSchema,
+    "body",
+    "validatedBody"
+  ),
+  updateAdministratorRemarkController
+);
+
+// Administrator: approve a draft report card.
+router.patch(
+  "/:id/approve",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  validateRequest(
+    reportCardIdSchema,
+    "params",
+    "validatedParams"
+  ),
+  approveReportCardController
+);
+
+// Administrator: publish an approved report card.
+router.patch(
+  "/:id/publish",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  validateRequest(
+    reportCardIdSchema,
+    "params",
+    "validatedParams"
+  ),
+  publishReportCardController
+);
+
+
 
 // Retrieve an individual report card.
 router.get(
