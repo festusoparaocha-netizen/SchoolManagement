@@ -2,14 +2,15 @@
 import {
   generateReportCards,
   listReportCards,
-  getReportCardById
-} from "../services/reportCardService.js";
+  getReportCardById,
 
-import {
   saveTeacherSubjectComment,
   updateAdministratorRemark,
   approveReportCard,
-  publishReportCard
+  publishReportCard,
+  getMyPublishedReportCards,
+
+  getMyChildrenPublishedReportCards
 } from "../services/reportCardService.js";
 
 
@@ -120,6 +121,42 @@ export async function publishReportCardController(req, res, next) {
       success: true,
       message: "Report card published successfully",
       data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+export async function getMyPublishedReportCardsController(req, res, next) {
+  try {
+    const reportCards = await getMyPublishedReportCards(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Your published report cards were retrieved successfully",
+      data: reportCards
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+export async function getMyChildrenPublishedReportCardsController(
+  req,
+  res,
+  next
+) {
+  try {
+    const reportCards = await getMyChildrenPublishedReportCards(
+      req.user.id
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Your children's published report cards were retrieved successfully",
+      data: reportCards
     });
   } catch (error) {
     next(error);
