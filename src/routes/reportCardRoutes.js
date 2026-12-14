@@ -8,7 +8,9 @@ import {
   saveTeacherSubjectCommentController,
   updateAdministratorRemarkController,
   approveReportCardController,
-  publishReportCardController
+  publishReportCardController,
+  getMyPublishedReportCardsController,
+  getMyChildrenPublishedReportCardsController
 } from "../controllers/reportCardController.js";
 
 import {
@@ -49,13 +51,12 @@ function validateRequest(schema, source, property) {
   };
 }
 
-// All report-card management endpoints require authentication.
-// Only administrators can generate and manage report cards.
-router.use(authenticate, authorizeRoles("ADMIN"));
 
 // Generate report cards.
 router.post(
   "/generate",
+  authenticate,
+  authorizeRoles("ADMIN"),
   validateRequest(
     generateReportCardsSchema,
     "body",
@@ -67,6 +68,8 @@ router.post(
 // List report cards.
 router.get(
   "/",
+  authenticate,
+  authorizeRoles("ADMIN"),
   validateRequest(
     listReportCardsQuerySchema,
     "query",
@@ -75,6 +78,18 @@ router.get(
   listReportCardsController
 );
 
+//Retrieve a single report card.
+router.get(
+  "/:id",
+  authenticate,
+  authorizeRoles("ADMIN", "TEACHER", "STUDENT", "PARENT"),
+  validateRequest(
+    reportCardIdSchema,
+    "params",
+    "validatedParams"
+  ),
+  getReportCardController
+);
 
 
 // Teacher: add or update a comment on an assigned subject.
@@ -139,7 +154,22 @@ router.patch(
   publishReportCardController
 );
 
+// Student: view their own published report cards.
+router.get(
+  "/my",
+  authenticate,
+  authorizeRoles("STUDENT"),
+  getMyPublishedReportCardsController
+);
 
+
+// Parent: view published report cards belonging to linked children.
+router.get(
+  "/children",
+  authenticate,
+  authorizeRoles("PARENT"),
+  getMyChildrenPublishedReportCardsController
+);
 
 // Retrieve an individual report card.
 router.get(
@@ -153,3 +183,4 @@ router.get(
 );
 
 export default router;
+

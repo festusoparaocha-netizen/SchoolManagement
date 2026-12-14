@@ -637,3 +637,98 @@ export async function publishReportCard(reportCardId) {
     include: reportCardInclude
   });
 }
+
+
+/**
+ * Retrieve the authenticated student's published report cards.
+ */
+export async function getMyPublishedReportCards(userId) {
+  // Find the student profile linked to the authenticated user.
+  const student = await prisma.student.findUnique({
+    where: {
+      userId
+    },
+    select: {
+      id: true
+    }
+  });
+
+  if (!student) {
+    throw createError("Student profile not found", 404);
+  }
+
+  // Retrieve only this student's published report cards.
+  const reportCards = await prisma.reportCard.findMany({
+    where: {
+      studentId: student.id,
+      status: "PUBLISHED"
+    },
+    include: reportCardInclude,
+    orderBy: [
+      {
+        academicSession: {
+          startDate: "desc"
+        }
+      },
+      {
+        term: "desc"
+      }
+    ]
+  });
+
+  return reportCards;
+}
+
+
+/**
+ * Retrieve published report cards belonging to the
+ * authenticated parent's linked children.
+ */
+export async function getMyChildrenPublishedReportCards(userId) {
+  // Find the parent profile linked to the authenticated user.
+  const parent = await prisma.parent.findUnique({
+    where: {
+      userId
+    },
+    include: {
+      children: {
+        select: {
+          studentId: true
+        }
+      }
+    }
+  });
+
+  if (!parent) {
+    throw createError("Parent profile not found", 404);
+  }
+
+  // Extract the IDs of students linked to this parent.
+  const studentIds = parent.children.map(
+    (child) => child.studentId
+  );
+
+  // Retrieve only published reports belonging to those children.
+  const reportCards = await prisma.reportCard.findMany({
+    where: {
+      studentId: {
+        in: studentIds
+      },
+      status: "PUBLISHED"
+    },
+    include: reportCardInclude,
+    orderBy: [
+      {
+        academicSession: {
+          startDate: "desc"
+        }
+      },
+      {
+        term: "desc"
+      }
+    ]
+  });
+
+  return reportCards;
+}
+
